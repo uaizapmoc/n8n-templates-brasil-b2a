@@ -1,0 +1,263 @@
+{
+  "name": "Uai B2A #1 — Qualificador de Leads B2B por CNPJ + DNS/MX em 1 Nó",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🚀 Uai B2A Hub — Qualificador B2B por CNPJ\n**1.** Pegue sua API Key grátis (25 créditos) em: https://b2a.uaidigital.com/#chave-gratis\n**2.** Abra o nó **DataEnrich BR (1 Nó)** e substitua `COLE_SUA_API_KEY_AQUI`.\n**3.** Envie um POST no Webhook com `{ \"cnpj\": \"00.000.000/0001-91\", \"domain\": \"bb.com.br\", \"email\": \"\" }`.\n\nMais templates grátis: https://b2a.uaidigital.com/templates-n8n",
+        "height": 220,
+        "width": 460,
+        "color": 4
+      },
+      "id": "sticky-1",
+      "name": "Como Configurar (3 passos)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "qualificar-lead-cnpj",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-lead",
+      "name": "Webhook Novo Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        360
+      ],
+      "webhookId": "uai-b2a-qualificar-lead-cnpj"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://b2a.uaidigital.com/v1/tools/data_enrich_br",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "COLE_SUA_API_KEY_AQUI"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ cnpj: $json.body?.cnpj || $json.cnpj || '', domain: $json.body?.domain || $json.domain || '', email: $json.body?.email || $json.email || '' }) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "http-enrich",
+      "name": "DataEnrich BR (1 Nó)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-ativa",
+              "leftValue": "={{ $json.data.company.ativa }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-score",
+              "leftValue": "={{ $json.data.confidence_score }}",
+              "rightValue": 65,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-vip",
+      "name": "Lead Qualificado (Ativo + Score >= 65)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        740,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "rota",
+              "value": "VIP_COMERCIAL",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "razao_social",
+              "value": "={{ $json.data.company.razao_social }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "cnpj",
+              "value": "={{ $json.data.company.cnpj_formatted }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "capital_social",
+              "value": "={{ $json.data.company.capital_social }}",
+              "type": "number"
+            },
+            {
+              "id": "a5",
+              "name": "confidence_score",
+              "value": "={{ $json.data.confidence_score }}",
+              "type": "number"
+            },
+            {
+              "id": "a6",
+              "name": "email_provider",
+              "value": "={{ $json.data.domain_email.email_provider }}",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "whatsapp_publico",
+              "value": "={{ $json.data.public_links.whatsapp }}",
+              "type": "string"
+            },
+            {
+              "id": "a8",
+              "name": "mensagem_alerta",
+              "value": "={{ '🔥 LEAD VIP B2B: ' + ($json.data.company.razao_social || '') + ' | Score ' + $json.data.confidence_score + '/100 | Capital R$ ' + ($json.data.company.capital_social || 0) + ' | MX: ' + ($json.data.domain_email.email_provider || 'N/A') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-vip",
+      "name": "Formatar Alerta VIP (CRM / WhatsApp)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1020,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "rota",
+              "value": "NUTRICAO_OU_REVISAO",
+              "type": "string"
+            },
+            {
+              "id": "b2",
+              "name": "confidence_score",
+              "value": "={{ $json.data.confidence_score }}",
+              "type": "number"
+            },
+            {
+              "id": "b3",
+              "name": "flags",
+              "value": "={{ ($json.data.flags || []).join(' | ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-nutricao",
+      "name": "Enviar para Nutrição / Revisão",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1020,
+        460
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Novo Lead": {
+      "main": [
+        [
+          {
+            "node": "DataEnrich BR (1 Nó)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DataEnrich BR (1 Nó)": {
+      "main": [
+        [
+          {
+            "node": "Lead Qualificado (Ativo + Score >= 65)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Qualificado (Ativo + Score >= 65)?": {
+      "main": [
+        [
+          {
+            "node": "Formatar Alerta VIP (CRM / WhatsApp)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar para Nutrição / Revisão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "source": "https://b2a.uaidigital.com/templates-n8n"
+  }
+}
