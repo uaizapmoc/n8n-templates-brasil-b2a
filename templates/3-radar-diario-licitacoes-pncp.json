@@ -1,0 +1,165 @@
+{
+  "name": "Uai B2A #3 — Radar Diário de Licitações PNCP (Todo dia às 08h)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🏛️ Uai B2A Hub — Radar Automático de Licitações PNCP\n**1.** Pegue sua API Key grátis (25 créditos) em: https://b2a.uaidigital.com/#chave-gratis\n**2.** No nó **Configurar Filtro**, defina sua palavra-chave (ex.: `software`, `limpeza`, `solar`) e UF.\n**3.** No nó **Buscar Editais PNCP**, troque `COLE_SUA_API_KEY_AQUI` e conecte seu nó de WhatsApp/Telegram.\n\nMais templates grátis: https://b2a.uaidigital.com/templates-n8n",
+        "height": 230,
+        "width": 480,
+        "color": 6
+      },
+      "id": "sticky-3",
+      "name": "Como Configurar (3 passos)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "cron-pncp",
+      "name": "Todo Dia Útil às 08h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "keyword",
+              "value": "software",
+              "type": "string"
+            },
+            {
+              "id": "p2",
+              "name": "uf",
+              "value": "MG",
+              "type": "string"
+            },
+            {
+              "id": "p3",
+              "name": "limit",
+              "value": 10,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-pncp-filter",
+      "name": "Configurar Filtro (Nicho + UF)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://b2a.uaidigital.com/v1/tools/pncp_licitacoes_search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "COLE_SUA_API_KEY_AQUI"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ keyword: $json.keyword, uf: $json.uf, limit: $json.limit }) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "http-pncp",
+      "name": "Buscar Editais PNCP (Uai B2A)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json.data || {};\nconst editais = d.editais || [];\nconst fonte = (d.official_source && d.official_source.url) || 'https://pncp.gov.br/app/editais';\nconst aviso = d.legal_disclaimer || 'Conteúdo informativo — confirme sempre no PNCP oficial.';\nconst linhas = editais.slice(0, 8).map((e, i) => {\n  const titulo = e.objeto || e.title || e.titulo || 'Edital PNCP';\n  const orgao = e.orgao || e.agency || e.municipio || '';\n  const valor = e.valor_estimado || e.valor || '';\n  return `${i + 1}. *${titulo.slice(0, 90)}*${orgao ? ' — ' + orgao : ''}${valor ? ' (' + valor + ')' : ''}`;\n});\nconst msg = [\n  `🏛️ *Radar PNCP Diário* (${d.total_returned || editais.length} oportunidades)`,\n  '',\n  ...(linhas.length ? linhas : ['Nenhum novo edital encontrado hoje para esse filtro.']),\n  '',\n  `🔗 Fonte Oficial: ${fonte}`,\n  `⚖️ _${aviso}_`\n].join('\\n');\nreturn [{ json: { total: editais.length, mensagem_alerta: msg, editais } }];"
+      },
+      "id": "code-pncp-msg",
+      "name": "Montar Boletim Diário (WhatsApp / Telegram)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Todo Dia Útil às 08h": {
+      "main": [
+        [
+          {
+            "node": "Configurar Filtro (Nicho + UF)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar Filtro (Nicho + UF)": {
+      "main": [
+        [
+          {
+            "node": "Buscar Editais PNCP (Uai B2A)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Editais PNCP (Uai B2A)": {
+      "main": [
+        [
+          {
+            "node": "Montar Boletim Diário (WhatsApp / Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "source": "https://b2a.uaidigital.com/templates-n8n"
+  }
+}
