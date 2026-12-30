@@ -1,0 +1,230 @@
+{
+  "name": "Uai B2A #4 — Prospector Local SDR + Diagnóstico de Site Automático",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🎯 Uai B2A Hub — Prospector Local SDR + Score B2A\n**1.** Pegue sua API Key grátis (25 créditos) em: https://b2a.uaidigital.com/#chave-gratis\n**2.** Troque `COLE_SUA_API_KEY_AQUI` nos 2 nós HTTP do Uai B2A.\n**3.** Escolha cidade + nicho em **Definir Alvo** e clique em **Execute Workflow**.\n**Resultado:** encontra empresas locais com site fraco (`Score < 60`) prontas para abordagem comercial!\n\nMais templates grátis: https://b2a.uaidigital.com/templates-n8n",
+        "height": 230,
+        "width": 500,
+        "color": 3
+      },
+      "id": "sticky-4",
+      "name": "Como Configurar (3 passos)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-sdr",
+      "name": "Executar Prospecção",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "city",
+              "value": "Belo Horizonte",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "uf",
+              "value": "MG",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "niche",
+              "value": "dentista",
+              "type": "string"
+            },
+            {
+              "id": "s4",
+              "name": "limit",
+              "value": 10,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-sdr-target",
+      "name": "Definir Alvo (Cidade + Nicho)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        400,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://b2a.uaidigital.com/v1/tools/search_local_businesses",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "COLE_SUA_API_KEY_AQUI"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ city: $json.city, uf: $json.uf, niche: $json.niche, radius_km: 8, limit: $json.limit }) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "http-local-biz",
+      "name": "Buscar Empresas Locais (Uai B2A)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const biz = ($input.first().json.data && $input.first().json.data.businesses) || [];\nconst withSite = biz.filter(b => b.website && String(b.website).trim().length > 4).slice(0, 5);\nreturn withSite.map(b => ({ json: b }));"
+      },
+      "id": "code-filter-sites",
+      "name": "Filtrar Empresas com Website (Top 5)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://b2a.uaidigital.com/v1/tools/b2a_readiness_audit",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "COLE_SUA_API_KEY_AQUI"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.website }) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "http-b2a-audit",
+      "name": "Auditar Site B2A Score (Uai B2A)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const a = item.json.data || {};\n  const score = Number(a.b2a_score || 0);\n  return {\n    json: {\n      domain: a.domain || '',\n      b2a_score: score,\n      grade: a.grade || '',\n      oportunidade_quente: score < 60,\n      principais_falhas: (a.recommendations || []).slice(0, 3),\n      pitch_pronto: `Olá! Rodamos um diagnóstico de prontidão para IAs (ChatGPT/Perplexity) no site ${a.domain || ''} e a nota foi ${score}/100. Podemos corrigir em 48h.`\n    }\n  };\n});"
+      },
+      "id": "code-pitch",
+      "name": "Gerar Lista Quente + Pitch SDR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Executar Prospecção": {
+      "main": [
+        [
+          {
+            "node": "Definir Alvo (Cidade + Nicho)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Definir Alvo (Cidade + Nicho)": {
+      "main": [
+        [
+          {
+            "node": "Buscar Empresas Locais (Uai B2A)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Empresas Locais (Uai B2A)": {
+      "main": [
+        [
+          {
+            "node": "Filtrar Empresas com Website (Top 5)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar Empresas com Website (Top 5)": {
+      "main": [
+        [
+          {
+            "node": "Auditar Site B2A Score (Uai B2A)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auditar Site B2A Score (Uai B2A)": {
+      "main": [
+        [
+          {
+            "node": "Gerar Lista Quente + Pitch SDR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "source": "https://b2a.uaidigital.com/templates-n8n"
+  }
+}
