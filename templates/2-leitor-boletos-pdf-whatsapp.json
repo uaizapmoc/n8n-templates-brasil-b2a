@@ -1,0 +1,116 @@
+{
+  "name": "Uai B2A #2 — Leitor Automático de Boletos e Contratos PDF (Sem Token de IA)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 📄 Uai B2A Hub — Leitor de PDF / Boleto no WhatsApp\n**1.** Pegue sua API Key grátis (25 créditos) em: https://b2a.uaidigital.com/#chave-gratis\n**2.** No nó **Extrair PDF (Uai B2A)**, troque `COLE_SUA_API_KEY_AQUI`.\n**3.** Conecte seu webhook do WhatsApp (UaiZap/Evolution) enviando `{ \"pdf_url\": \"https://...arquivo.pdf\" }`.\n**Resultado:** extrai CNPJs, valores R$, datas de vencimento e e-mails sem gastar token da OpenAI!\n\nMais templates grátis: https://b2a.uaidigital.com/templates-n8n",
+        "height": 230,
+        "width": 480,
+        "color": 5
+      },
+      "id": "sticky-2",
+      "name": "Como Configurar (3 passos)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ler-pdf-whatsapp",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-pdf",
+      "name": "Webhook PDF Recebido (WhatsApp)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        360
+      ],
+      "webhookId": "uai-b2a-ler-pdf-whatsapp"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://b2a.uaidigital.com/v1/tools/extract_document_pdf",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "COLE_SUA_API_KEY_AQUI"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.body?.pdf_url || $json.pdf_url || '', max_pages: 10, max_chars: 18000 }) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "http-pdf",
+      "name": "Extrair PDF (Uai B2A)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json.data || {};\nconst ent = d.entities_detected || {};\nconst cnpjs = ent.cnpjs || [];\nconst valores = ent.values_brl || [];\nconst datas = ent.dates || [];\nconst emails = ent.emails || [];\nconst resumo = [\n  '✅ *Documento lido com sucesso!*',\n  `📄 Páginas: ${d.pages_extracted || 0}/${d.total_pages || 0}`,\n  `🏢 CNPJs: ${cnpjs.join(', ') || 'Não encontrado'}`,\n  `💰 Valores: ${valores.slice(0, 5).join(', ') || 'Não encontrado'}`,\n  `📅 Datas: ${datas.slice(0, 5).join(', ') || 'Não encontrado'}`,\n  `✉️ E-mails: ${emails.slice(0, 3).join(', ') || 'Não encontrado'}`\n].join('\\n');\nreturn [{ json: {\n  pdf_url: d.url || '',\n  total_pages: d.total_pages || 0,\n  cnpj_principal: cnpjs[0] || '',\n  valor_principal: valores[0] || '',\n  data_principal: datas[0] || '',\n  cnpjs, valores, datas, emails,\n  mensagem_whatsapp: resumo\n} }];"
+      },
+      "id": "code-parse-pdf",
+      "name": "Estruturar Dados p/ Planilha e WhatsApp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook PDF Recebido (WhatsApp)": {
+      "main": [
+        [
+          {
+            "node": "Extrair PDF (Uai B2A)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair PDF (Uai B2A)": {
+      "main": [
+        [
+          {
+            "node": "Estruturar Dados p/ Planilha e WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "source": "https://b2a.uaidigital.com/templates-n8n"
+  }
+}
