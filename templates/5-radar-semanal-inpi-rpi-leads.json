@@ -1,0 +1,175 @@
+{
+  "name": "Uai B2A #5 — Radar Semanal INPI / RPI (Leads sem Procurador + Prazo 60d)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## ™️ Radar Semanal INPI / RPI (Sem Procurador)\n**1.** Pegue sua API Key grátis (25 créditos) em: https://b2a.uaidigital.com/#chave-gratis\n**2.** Cole sua chave no nó **Buscar Leads RPI (INPI)**.\n**3.** Escolha o código INPI no nó **Configurar Filtro RPI** (`IPAS423` oposição, `IPAS024` indeferimento, `IPAS136` exigência, `IPAS161` extinção, `IPAS009` novo pedido) + UF opcional.\n\nTeste grátis consulta de marcas: https://b2a.uaidigital.com/consultar-marca-inpi\nMais templates grátis: https://b2a.uaidigital.com/templates-n8n",
+        "height": 250,
+        "width": 500,
+        "color": 6
+      },
+      "id": "sticky-5",
+      "name": "Radar INPI / RPI (Terças 09h)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                2
+              ],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "cron-rpi",
+      "name": "Toda Terça às 09h (RPI INPI)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        180,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "i1",
+              "name": "codigo",
+              "value": "IPAS423",
+              "type": "string"
+            },
+            {
+              "id": "i2",
+              "name": "uf",
+              "value": "SP",
+              "type": "string"
+            },
+            {
+              "id": "i3",
+              "name": "classe",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "i4",
+              "name": "limit",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-rpi-filter",
+      "name": "Configurar Filtro RPI (Despacho + UF)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        430,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://b2a.uaidigital.com/v1/tools/inpi_rpi_leads",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "COLE_SUA_API_KEY_AQUI"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ codigo: $json.codigo, uf: $json.uf, classe: $json.classe, limit: $json.limit }) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "http-inpi-leads",
+      "name": "Buscar Leads RPI (INPI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        690,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json.data || {};\nconst leads = d.leads || d.items || d.processos || [];\nconst rpi = d.rpi_numero || d.rpi || 'última edição';\nconst codigo = (d.query && d.query.codigo) || 'IPAS423';\nconst linhas = leads.slice(0, 12).map((l, i) => {\n  const marca = l.marca || l.brand_name || l.nome_marca || 'Processo INPI';\n  const titular = l.titular || l.owner || '';\n  const proc = l.processo || l.numero || '';\n  const uf = l.uf || '';\n  const classe = l.classe || l.classe_nice || '';\n  return `${i + 1}. *${marca}* (Proc. ${proc}) — ${titular}${uf ? ' · ' + uf : ''}${classe ? ' · NCL ' + classe : ''}`;\n});\nconst msg = [\n  `™️ *Radar Semanal INPI / RPI ${rpi}* (${codigo} · sem procurador)`,\n  `Total encontrado: ${d.total || leads.length} empresas com prazo estimado de 60 dias`,\n  '',\n  ...(linhas.length ? linhas : ['Nenhum processo encontrado para o filtro selecionado.']),\n  '',\n  '💡 Dica: passe o titular/domínio no nó data_enrich_br para puxar CNPJ, MX e WhatsApp.',\n  '🔗 Consulta oficial: https://busca.inpi.gov.br | Teste online: https://b2a.uaidigital.com/consultar-marca-inpi'\n].join('\\n');\nreturn [{ json: { total: d.total || leads.length, rpi, mensagem_alerta: msg, leads } }];"
+      },
+      "id": "code-format-inpi",
+      "name": "Montar Boletim RPI (WhatsApp / CRM)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Toda Terça às 09h (RPI INPI)": {
+      "main": [
+        [
+          {
+            "node": "Configurar Filtro RPI (Despacho + UF)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar Filtro RPI (Despacho + UF)": {
+      "main": [
+        [
+          {
+            "node": "Buscar Leads RPI (INPI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Leads RPI (INPI)": {
+      "main": [
+        [
+          {
+            "node": "Montar Boletim RPI (WhatsApp / CRM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "source": "https://b2a.uaidigital.com/templates-n8n"
+  }
+}
